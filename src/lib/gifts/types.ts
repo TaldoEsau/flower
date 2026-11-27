@@ -1,0 +1,55 @@
+export type SelectionMode = "fixed" | "random";
+
+/** Configuração de uma data, antes de resolver aleatórios. */
+export type GiftDayDraft = {
+  /** YYYY-MM-DD */
+  date: string;
+  /** HH:MM (24h) */
+  time: string;
+  message: string;
+  poemMode: SelectionMode;
+  poemId: string | null;
+  bouquetMode: SelectionMode;
+  bouquetId: string | null;
+  musicUrl: string;
+};
+
+export type GiftScheduleDraft = {
+  email: string;
+  days: GiftDayDraft[];
+};
+
+/** Presente já resolvido (poema/buquê fixos), pronto para o link. */
+export type GiftDelivery = {
+  token: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** HH:MM */
+  time: string;
+  email: string;
+  message: string;
+  poemId: string | null;
+  poemTitle: string | null;
+  poemBody: string;
+  bouquetId: string;
+  musicUrl: string;
+  displayText: string;
+  /** ISO quando o e-mail foi enviado com sucesso */
+  sentAt?: string | null;
+  /** id retornado pelo Resend */
+  resendId?: string | null;
+  /** último erro de envio, se houver */
+  lastError?: string | null;
+};
+
+export type GiftSchedule = {
+  id: string;
+  email: string;
+  createdAt: string;
+  deliveries: GiftDelivery[];
+};
+
+export type CreateGiftScheduleInput = {
+  email: string;
+  days: GiftDayDraft[];
+};
