@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { dispatchDueGiftEmails } from "@/lib/email/dispatch";
 import { giftTimezone, nowPartsInTimezone } from "@/lib/gifts/timezone";
 
+export const instant = false;
+
 function authorized(request: Request): boolean {
   const secret = process.env.CRON_SECRET?.trim();
   if (!secret) {

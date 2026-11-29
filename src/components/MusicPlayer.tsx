@@ -11,6 +11,7 @@ import {
 } from "@/lib/youtubeApi";
 
 const iconProps = { size: 14, strokeWidth: 1.5, absoluteStrokeWidth: true } as const;
+const fabIconProps = { size: 22, strokeWidth: 1.75, absoluteStrokeWidth: true } as const;
 
 const STORAGE_KEY = "gift-flor-music-url";
 
@@ -32,29 +33,38 @@ function spotifyEmbed(kind: string, id: string): string {
 export function MusicPlayer({
   initialUrl,
   persist = true,
+  autoPlay = false,
 }: {
   initialUrl?: string;
   persist?: boolean;
+  autoPlay?: boolean;
 } = {}) {
   const [draft, setDraft] = useState(initialUrl ?? "");
   const [source, setSource] = useState<MusicSource | null>(() =>
     initialUrl ? parseMusicLink(initialUrl) : null,
   );
-  const [playing, setPlaying] = useState(Boolean(initialUrl && parseMusicLink(initialUrl)));
+  const [playing, setPlaying] = useState(() =>
+    Boolean(autoPlay && initialUrl && parseMusicLink(initialUrl)),
+  );
   const [error, setError] = useState<string | null>(null);
   const [spotifyNonce, setSpotifyNonce] = useState(0);
 
   const ytHostRef = useRef<HTMLDivElement>(null);
   const ytPlayerRef = useRef<YtPlayer | null>(null);
   const playingRef = useRef(false);
+  const autoPlayRef = useRef(autoPlay);
   playingRef.current = playing;
+  autoPlayRef.current = autoPlay;
 
   useEffect(() => {
     if (initialUrl) {
       const parsed = parseMusicLink(initialUrl);
       setDraft(initialUrl);
       setSource(parsed);
-      setPlaying(Boolean(parsed));
+      if (autoPlay && parsed) {
+        setPlaying(true);
+        if (parsed.provider === "spotify") setSpotifyNonce((value) => value + 1);
+      }
       return;
     }
     if (!persist) return;
@@ -65,11 +75,10 @@ export function MusicPlayer({
       if (!parsed) return;
       setDraft(saved);
       setSource(parsed);
-      setPlaying(true);
     } catch {
       // ignore
     }
-  }, [initialUrl, persist]);
+  }, [initialUrl, persist, autoPlay]);
 
   useEffect(() => {
     if (!source || source.provider !== "youtube" || !ytHostRef.current) return;
@@ -77,24 +86,29 @@ export function MusicPlayer({
     let cancelled = false;
     const host = ytHostRef.current;
     host.innerHTML = "";
+    const shouldAutoplay = playingRef.current || autoPlayRef.current;
 
     void loadYouTubeApi().then((YT) => {
       if (cancelled || !ytHostRef.current) return;
       ytPlayerRef.current?.destroy();
       ytPlayerRef.current = new YT.Player(host, {
-        width: "100%",
-        height: "180",
+        width: "1",
+        height: "1",
         videoId: source.id,
         playerVars: {
-          autoplay: playingRef.current ? 1 : 0,
+          autoplay: shouldAutoplay ? 1 : 0,
           playsinline: 1,
           rel: 0,
           modestbranding: 1,
+          controls: 0,
           origin: window.location.origin,
         },
         events: {
           onReady: (event) => {
-            if (playingRef.current) event.target.playVideo();
+            if (playingRef.current || autoPlayRef.current) {
+              event.target.playVideo();
+              setPlaying(true);
+            }
           },
           onStateChange: (event) => {
             if (event.data === YT_PLAYING) setPlaying(true);
@@ -166,10 +180,15 @@ export function MusicPlayer({
     if (source.provider === "youtube") ytPlayerRef.current?.pauseVideo();
   };
 
+  const toggle = (): void => {
+    if (playing) pause();
+    else play();
+  };
+
   return (
-    <div className={shell}>
+    <>
       {persist ? (
-        <>
+        <div className={shell}>
           <label className={labelClass} htmlFor="music-url">
             Música (YouTube ou Spotify)
           </label>
@@ -186,52 +205,59 @@ export function MusicPlayer({
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
                   event.preventDefault();
-                  applyLink(draft, true);
+                  applyLink(draft, false);
                 }
               }}
             />
-            <button type="button" className={`${chip} shrink-0 bg-white/5`} onClick={() => applyLink(draft, true)}>
+            <button
+              type="button"
+              className={`${chip} shrink-0 bg-white/5`}
+              onClick={() => applyLink(draft, false)}
+            >
               <Music2 {...iconProps} aria-hidden="true" />
               Usar
             </button>
           </div>
           {error ? <p className="mt-2 font-mono text-[10px] text-rose-300">{error}</p> : null}
-        </>
-      ) : (
-        <p className={labelClass}>Música deste presente</p>
-      )}
-
-      <div className="mt-3 inline-flex flex-wrap gap-1 rounded-full border border-transparent bg-black/30 p-1">
-        <button type="button" className={chip} onClick={play} disabled={!draft.trim() && !source} aria-pressed={playing}>
-          <Play {...iconProps} className="translate-x-0.5" aria-hidden="true" />
-          Tocar
-        </button>
-        <button type="button" className={chip} onClick={pause} disabled={!source || !playing} aria-pressed={!playing}>
-          <Pause {...iconProps} aria-hidden="true" />
-          Pausar
-        </button>
-      </div>
-
-      {source?.provider === "youtube" ? (
-        <div className={`mt-3 overflow-hidden rounded-xl bg-black/40 ${playing ? "" : "max-h-[1px] opacity-60"}`}>
-          <div ref={ytHostRef} className="aspect-video w-full [&_iframe]:h-full [&_iframe]:w-full" />
+          {source ? (
+            <p className="mt-2 font-mono text-[10px] text-zinc-500">
+              Pronta — use o play no canto inferior direito.
+            </p>
+          ) : null}
         </div>
       ) : null}
 
-      {source?.provider === "spotify" && playing ? (
-        <div className="mt-3 overflow-hidden rounded-xl bg-black/40">
+      {/* Players só de áudio — fora da tela */}
+      <div
+        className="pointer-events-none fixed left-0 top-0 h-px w-px overflow-hidden opacity-0"
+        aria-hidden="true"
+      >
+        {source?.provider === "youtube" ? <div ref={ytHostRef} /> : null}
+        {source?.provider === "spotify" && playing ? (
           <iframe
             key={`sp-${source.id}-${spotifyNonce}`}
             title="Player Spotify"
             src={spotifyEmbed(source.kind, source.id)}
-            className="w-full border-0"
-            style={{ height: 152 }}
-            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-            loading="eager"
-            referrerPolicy="strict-origin-when-cross-origin"
+            allow="autoplay; clipboard-write; encrypted-media"
           />
-        </div>
+        ) : null}
+      </div>
+
+      {source ? (
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={playing ? "Pausar música" : "Tocar música"}
+          aria-pressed={playing}
+          className="fixed bottom-5 right-5 z-50 inline-flex size-14 items-center justify-center rounded-full bg-rose-400 text-zinc-950 shadow-[0_10px_30px_rgba(0,0,0,0.45)] transition hover:bg-rose-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-200"
+        >
+          {playing ? (
+            <Pause {...fabIconProps} aria-hidden="true" />
+          ) : (
+            <Play {...fabIconProps} className="translate-x-0.5" aria-hidden="true" />
+          )}
+        </button>
       ) : null}
-    </div>
+    </>
   );
 }

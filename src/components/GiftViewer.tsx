@@ -16,15 +16,11 @@ export function GiftViewer({ delivery }: { delivery: GiftDelivery }) {
   }, [delivery.token]);
 
   return (
-    <main className="flex h-dvh w-full flex-col overflow-hidden bg-[#0b0a10] text-[#f6f1ea]">
-      <section className="relative min-h-0 min-w-0 flex-1">
-        <BouquetCanvas key={`${preset.id}:${run}`} preset={preset} overrides={{}} speed={1} paused={false} />
-        <TypewriterMessage text={delivery.displayText} restartKey={`${delivery.token}:${run}`} />
-      </section>
+    <main className="relative h-dvh w-full overflow-hidden bg-[#0b0a10] text-[#f6f1ea]">
+      <BouquetCanvas key={`${preset.id}:${run}`} preset={preset} overrides={{}} speed={1} paused={false} />
+      <TypewriterMessage text={delivery.displayText} restartKey={`${delivery.token}:${run}`} />
       {delivery.musicUrl ? (
-        <div className="shrink-0 border-t border-white/10 bg-black/40 p-3">
-          <MusicPlayer initialUrl={delivery.musicUrl} persist={false} />
-        </div>
+        <MusicPlayer initialUrl={delivery.musicUrl} persist={false} autoPlay />
       ) : null}
     </main>
   );

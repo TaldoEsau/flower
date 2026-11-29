@@ -5,12 +5,19 @@ import { DayCalendar } from "@/components/DayCalendar";
 import { BOUQUET_PRESETS } from "@/lib/bouquet/presets";
 import { formatDateLabel } from "@/lib/gifts/dates";
 import { MAX_GIFT_DAYS } from "@/lib/gifts/resolve";
-import type { GiftDayDraft, GiftSchedule, SelectionMode } from "@/lib/gifts/types";
+import type { GiftDayDraft, SelectionMode } from "@/lib/gifts/types";
 import { listPoems } from "@/lib/poems/catalog";
+
+type SavedSchedule = {
+  id: string;
+  email: string;
+  createdAt: string;
+  count?: number;
+};
 
 const DRAFT_KEY = "gift-flor-schedule-draft-v2";
 /** Horário fixo do envio (cron diário). O usuário só escolhe o dia. */
-const DEFAULT_TIME = "15:27";
+const DEFAULT_TIME = "22:14";
 
 const shell =
   "rounded-2xl border border-transparent bg-background p-3 shadow-border [-webkit-tap-highlight-color:transparent]";
@@ -85,7 +92,7 @@ export function GiftPlanner({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{
-    schedule: GiftSchedule;
+    schedule: SavedSchedule;
     links: Array<{ date: string; time: string; token: string; path: string }>;
   } | null>(null);
 
@@ -186,7 +193,7 @@ export function GiftPlanner({
       });
       const data = (await response.json()) as {
         error?: string;
-        schedule?: GiftSchedule;
+        schedule?: SavedSchedule;
         links?: Array<{ date: string; time: string; token: string; path: string }>;
       };
       if (!response.ok || !data.schedule || !data.links) {
@@ -209,7 +216,7 @@ export function GiftPlanner({
       <p className={labelClass}>Agenda do presente</p>
       <p className="mb-3 font-mono text-[10px] leading-relaxed text-zinc-500">
         E-mail + até {MAX_GIFT_DAYS} dias no calendário. Em cada data: texto, poema, buquê e música. O
-        e-mail sai às 15:27.
+        e-mail sai às 22:09.
       </p>
 
       <label className={labelClass} htmlFor="gift-email">
@@ -452,8 +459,8 @@ export function GiftPlanner({
             Links para {result.schedule.email}
           </p>
           <p className="font-mono text-[10px] leading-relaxed text-zinc-500">
-            No dia escolhido, por volta das 15:27, o Resend envia o e-mail com o link. Configure
-            RESEND_API_KEY no .env.local.
+            Salvo criptografado no Supabase. No dia/horário, o cron envia o e-mail (em dev, a cada
+            ~1 min; na Vercel, conforme vercel.json).
           </p>
           <ul className="space-y-1.5">
             {result.links.map((link) => (
