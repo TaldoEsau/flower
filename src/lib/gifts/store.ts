@@ -2,6 +2,7 @@ import { sealJson, unsealJson } from "@/lib/crypto/seal";
 import { getSupabaseAdmin, type GiftDeliveryRow } from "@/lib/supabase/server";
 import { nowPartsInTimezone } from "@/lib/gifts/timezone";
 import type { GiftDelivery, GiftSchedule } from "@/lib/gifts/types";
+import type { SelectedGiftPoem } from "@/types/poems";
 
 /** Campos sensíveis — nunca em plaintext no banco. */
 export type DeliverySecrets = {
@@ -10,6 +11,7 @@ export type DeliverySecrets = {
   poemId: string | null;
   poemTitle: string | null;
   poemBody: string;
+  giftPoem: SelectedGiftPoem | null;
   musicUrl: string;
   displayText: string;
 };
@@ -26,6 +28,7 @@ function rowToDelivery(row: GiftDeliveryRow): GiftDelivery {
     poemId: secrets.poemId,
     poemTitle: secrets.poemTitle,
     poemBody: secrets.poemBody,
+    giftPoem: secrets.giftPoem ?? null,
     musicUrl: secrets.musicUrl,
     displayText: secrets.displayText,
     sentAt: row.sent_at,
@@ -41,6 +44,7 @@ function deliveryToRow(delivery: GiftDelivery, scheduleId: string): GiftDelivery
     poemId: delivery.poemId,
     poemTitle: delivery.poemTitle,
     poemBody: delivery.poemBody,
+    giftPoem: delivery.giftPoem ?? null,
     musicUrl: delivery.musicUrl,
     displayText: delivery.displayText,
   });

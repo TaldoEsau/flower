@@ -1,7 +1,7 @@
 import { BOUQUET_PRESETS } from "@/lib/bouquet/presets";
 import { compareDateTime, isValidTime, parseDateKey } from "@/lib/gifts/dates";
 import type { GiftDayDraft, GiftDelivery } from "@/lib/gifts/types";
-import { getPoem, listPoems } from "@/lib/poems/catalog";
+import { poemBodyFromSelection } from "@/lib/poems/display";
 
 export const MAX_GIFT_DAYS = 3;
 
@@ -14,12 +14,12 @@ function shuffle<T>(items: readonly T[]): T[] {
   return next;
 }
 
-function pickUnique<T extends { id: string }>(
-  pool: readonly T[],
+function pickUniqueBouquet(
   used: Set<string>,
   preferredId: string | null,
   mode: "fixed" | "random",
-): T | null {
+) {
+  const pool = BOUQUET_PRESETS;
   if (mode === "fixed" && preferredId) {
     const found = pool.find((item) => item.id === preferredId);
     if (found) {
@@ -29,13 +29,8 @@ function pickUnique<T extends { id: string }>(
   }
 
   const available = pool.filter((item) => !used.has(item.id));
-  if (available.length === 0) {
-    if (pool.length === 0) return null;
-    const chosen = shuffle([...pool])[0]!;
-    used.add(chosen.id);
-    return chosen;
-  }
-  const chosen = shuffle(available)[0]!;
+  const source = available.length > 0 ? available : [...pool];
+  const chosen = shuffle(source)[0]!;
   used.add(chosen.id);
   return chosen;
 }
@@ -52,24 +47,13 @@ export function resolveDeliveries(
   days: GiftDayDraft[],
   makeToken: () => string,
 ): GiftDelivery[] {
-  const poems = listPoems();
-  const bouquets = BOUQUET_PRESETS;
-  const usedPoems = new Set<string>();
   const usedBouquets = new Set<string>();
-
   const sorted = [...days].sort(compareDateTime);
 
   return sorted.map((day) => {
-    const poem =
-      day.poemMode === "fixed" && day.poemId
-        ? getPoem(day.poemId)
-        : pickUnique(poems, usedPoems, day.poemId, day.poemMode);
-
-    if (poem) usedPoems.add(poem.id);
-
-    const bouquet = pickUnique(bouquets, usedBouquets, day.bouquetId, day.bouquetMode);
-    const bouquetId = bouquet?.id ?? bouquets[0]!.id;
-    const poemBody = poem?.body ?? "";
+    const bouquet = pickUniqueBouquet(usedBouquets, day.bouquetId, day.bouquetMode);
+    const giftPoem = day.selectedPoem;
+    const poemBody = poemBodyFromSelection(giftPoem);
     const message = day.message.trim();
 
     return {
@@ -78,10 +62,11 @@ export function resolveDeliveries(
       time: day.time,
       email: email.trim().toLowerCase(),
       message,
-      poemId: poem?.id ?? null,
-      poemTitle: poem?.title ?? null,
+      poemId: giftPoem?.id ?? null,
+      poemTitle: giftPoem?.title ?? null,
       poemBody,
-      bouquetId,
+      giftPoem: giftPoem ?? null,
+      bouquetId: bouquet.id,
       musicUrl: day.musicUrl.trim(),
       displayText: buildDisplayText(poemBody, message),
     };
@@ -115,23 +100,6 @@ export function validateScheduleDraft(email: string, days: GiftDayDraft[]): stri
 
     if (day.bouquetMode === "fixed" && !day.bouquetId) {
       return `Data ${day.date}: escolha um buquê ou use aleatório.`;
-    }
-  }
-
-  const poems = listPoems();
-  if (poems.length > 0) {
-    for (const day of days) {
-      if (day.poemMode === "fixed" && !day.poemId) {
-        return `Data ${day.date}: escolha um poema ou use aleatório.`;
-      }
-    }
-    const fixedPoemIds = new Set(
-      days.filter((d) => d.poemMode === "fixed" && d.poemId).map((d) => d.poemId!),
-    );
-    const randomPoemDays = days.filter((d) => d.poemMode === "random").length;
-    const freePoems = Math.max(0, poems.length - fixedPoemIds.size);
-    if (randomPoemDays > freePoems) {
-      return `Poemas insuficientes no catálogo para ${randomPoemDays} dia(s) aleatório(s) sem repetir. Adicione mais em src/lib/poems/catalog.ts.`;
     }
   }
 

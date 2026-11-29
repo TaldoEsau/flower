@@ -1,3 +1,5 @@
+import type { SelectedGiftPoem } from "@/types/poems";
+
 export type SelectionMode = "fixed" | "random";
 
 /** Configuração de uma data, antes de resolver aleatórios. */
@@ -7,8 +9,7 @@ export type GiftDayDraft = {
   /** HH:MM (24h) */
   time: string;
   message: string;
-  poemMode: SelectionMode;
-  poemId: string | null;
+  selectedPoem: SelectedGiftPoem | null;
   bouquetMode: SelectionMode;
   bouquetId: string | null;
   musicUrl: string;
@@ -31,6 +32,7 @@ export type GiftDelivery = {
   poemId: string | null;
   poemTitle: string | null;
   poemBody: string;
+  giftPoem: SelectedGiftPoem | null;
   bouquetId: string;
   musicUrl: string;
   displayText: string;

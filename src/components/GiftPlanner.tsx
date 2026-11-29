@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { DayCalendar } from "@/components/DayCalendar";
+import { PoemSelector } from "@/components/poems/PoemSelector";
 import { BOUQUET_PRESETS } from "@/lib/bouquet/presets";
 import { formatDateLabel } from "@/lib/gifts/dates";
 import { MAX_GIFT_DAYS } from "@/lib/gifts/resolve";
 import type { GiftDayDraft, SelectionMode } from "@/lib/gifts/types";
-import { listPoems } from "@/lib/poems/catalog";
+import type { SelectedGiftPoem } from "@/types/poems";
 
 type SavedSchedule = {
   id: string;
@@ -35,8 +36,7 @@ function emptyDay(date: string): GiftDayDraft {
     date,
     time: DEFAULT_TIME,
     message: "",
-    poemMode: "random",
-    poemId: null,
+    selectedPoem: null,
     bouquetMode: "random",
     bouquetId: null,
     musicUrl: "",
@@ -50,9 +50,14 @@ function normalizeDraftDays(raw: unknown): GiftDayDraft[] {
       if (!item || typeof item !== "object") return null;
       const day = item as Partial<GiftDayDraft> & { dayOfMonth?: number };
       if (typeof day.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day.date)) {
+        const base = emptyDay(day.date);
         return {
-          ...emptyDay(day.date),
-          ...day,
+          ...base,
+          message: typeof day.message === "string" ? day.message : "",
+          selectedPoem: (day.selectedPoem as SelectedGiftPoem | null | undefined) ?? null,
+          bouquetMode: day.bouquetMode === "fixed" ? "fixed" : "random",
+          bouquetId: typeof day.bouquetId === "string" ? day.bouquetId : null,
+          musicUrl: typeof day.musicUrl === "string" ? day.musicUrl : "",
           date: day.date,
           time: typeof day.time === "string" && day.time ? day.time : DEFAULT_TIME,
         } satisfies GiftDayDraft;
@@ -82,7 +87,6 @@ export function GiftPlanner({
 }: {
   onPreview?: (day: GiftDayDraft) => void;
 }) {
-  const poems = useMemo(() => listPoems(), []);
   const [ready, setReady] = useState(false);
   const [email, setEmail] = useState("");
   const [days, setDays] = useState<GiftDayDraft[]>([]);
@@ -152,14 +156,13 @@ export function GiftPlanner({
     });
   };
 
-  const setAllMode = (field: "poemMode" | "bouquetMode", mode: SelectionMode) => {
+  const setAllBouquetMode = (mode: SelectionMode) => {
     setResult(null);
     setDays((current) => {
       const next = current.map((day) => ({
         ...day,
-        [field]: mode,
-        ...(field === "poemMode" && mode === "random" ? { poemId: null } : {}),
-        ...(field === "bouquetMode" && mode === "random" ? { bouquetId: null } : {}),
+        bouquetMode: mode,
+        ...(mode === "random" ? { bouquetId: null } : {}),
       }));
       persist(email, next);
       return next;
@@ -183,7 +186,6 @@ export function GiftPlanner({
       const payloadDays = days.map((day) => ({
         ...day,
         time: DEFAULT_TIME,
-        ...(poems.length === 0 ? { poemMode: "fixed" as const, poemId: null } : {}),
       }));
 
       const response = await fetch("/api/gifts", {
@@ -261,16 +263,8 @@ export function GiftPlanner({
       {days.length > 0 ? (
         <div className="mt-3 space-y-2">
           <div className="flex flex-wrap gap-1">
-            <button type="button" className={chip} onClick={() => setAllMode("bouquetMode", "random")}>
+            <button type="button" className={chip} onClick={() => setAllBouquetMode("random")}>
               Buquês aleatórios
-            </button>
-            <button
-              type="button"
-              className={chip}
-              disabled={poems.length === 0}
-              onClick={() => setAllMode("poemMode", "random")}
-            >
-              Poemas aleatórios
             </button>
           </div>
 
@@ -315,60 +309,29 @@ export function GiftPlanner({
 
           <div>
             <p className={labelClass}>Poema</p>
-            {poems.length === 0 ? (
-              <p className="font-mono text-[10px] leading-relaxed text-amber-200/90">
-                Catálogo vazio. Inclua poemas em <code className="text-amber-100">src/lib/poems/catalog.ts</code>.
+            {selected.selectedPoem ? (
+              <p className="mb-2 font-mono text-[10px] text-zinc-400">
+                Anexado: {selected.selectedPoem.title} — {selected.selectedPoem.author}
               </p>
             ) : (
-              <>
-                <div className="mb-2 flex gap-1">
-                  <button
-                    type="button"
-                    className={chip}
-                    aria-pressed={selected.poemMode === "random"}
-                    onClick={() => patchDay(selected.date, { poemMode: "random", poemId: null })}
-                  >
-                    Aleatório
-                  </button>
-                  <button
-                    type="button"
-                    className={chip}
-                    aria-pressed={selected.poemMode === "fixed"}
-                    onClick={() =>
-                      patchDay(selected.date, {
-                        poemMode: "fixed",
-                        poemId: selected.poemId ?? poems[0]?.id ?? null,
-                      })
-                    }
-                  >
-                    Escolher
-                  </button>
-                </div>
-                {selected.poemMode === "fixed" ? (
-                  <select
-                    className={fieldClass}
-                    value={selected.poemId ?? ""}
-                    onChange={(event) =>
-                      patchDay(selected.date, {
-                        poemMode: "fixed",
-                        poemId: event.target.value || null,
-                      })
-                    }
-                  >
-                    <option value="">Selecione…</option>
-                    {poems.map((poem) => (
-                      <option key={poem.id} value={poem.id}>
-                        {poem.title}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <p className="font-mono text-[10px] text-zinc-500">
-                    Um poema diferente a cada dia (sem repetir).
-                  </p>
-                )}
-              </>
+              <p className="mb-2 font-mono text-[10px] text-zinc-500">Nenhum poema anexado ainda.</p>
             )}
+            <PoemSelector
+              selectedPoemId={selected.selectedPoem?.id}
+              onSelectPoem={(poem) => {
+                patchDay(selected.date, { selectedPoem: poem });
+                onPreview?.({ ...selected, selectedPoem: poem });
+              }}
+            />
+            {selected.selectedPoem ? (
+              <button
+                type="button"
+                className={`${chip} mt-2 bg-white/5`}
+                onClick={() => patchDay(selected.date, { selectedPoem: null })}
+              >
+                Remover poema
+              </button>
+            ) : null}
           </div>
 
           <div>

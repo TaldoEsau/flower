@@ -8,7 +8,7 @@ import { getBouquetPreset } from "@/lib/bouquet/presets";
 import type { BouquetOverrides } from "@/lib/bouquet/types";
 import { buildDisplayText } from "@/lib/gifts/resolve";
 import type { GiftDayDraft } from "@/lib/gifts/types";
-import { getPoem } from "@/lib/poems/catalog";
+import { poemBodyFromSelection } from "@/lib/poems/display";
 
 const MESSAGE_KEY = "gift-flor-side-message";
 const DEFAULT_MESSAGE =
@@ -17,7 +17,6 @@ const DEFAULT_MESSAGE =
 export function BouquetStudio({ initialId }: { initialId?: string }) {
   const [presetId, setPresetId] = useState(initialId ?? "classic-rose-mix");
   const [overrides, setOverrides] = useState<BouquetOverrides>({});
-  const [speed, setSpeed] = useState(1);
   const [paused, setPaused] = useState(false);
   const [run, setRun] = useState(0);
   const [message, setMessage] = useState(DEFAULT_MESSAGE);
@@ -41,7 +40,7 @@ export function BouquetStudio({ initialId }: { initialId?: string }) {
           key={`${preset.id}:${run}`}
           preset={preset}
           overrides={overrides}
-          speed={speed}
+          speed={1}
           paused={paused}
         />
         <TypewriterMessage text={message} restartKey={`${messageTick}:${run}`} />
@@ -49,8 +48,6 @@ export function BouquetStudio({ initialId }: { initialId?: string }) {
       <div className="order-2 h-[48vh] shrink-0 overflow-hidden border-t border-white/10 md:order-1 md:h-dvh md:w-[24rem] md:border-t-0 md:border-r md:border-white/10">
         <BouquetCustomizer
           preset={preset}
-          overrides={overrides}
-          speed={speed}
           paused={paused}
           message={message}
           onPreset={(id) => {
@@ -59,8 +56,6 @@ export function BouquetStudio({ initialId }: { initialId?: string }) {
             setRun((value) => value + 1);
             setMessageTick((value) => value + 1);
           }}
-          onOverrides={(patch) => setOverrides((current) => ({ ...current, ...patch }))}
-          onSpeed={setSpeed}
           onTogglePause={() => setPaused((value) => !value)}
           onRestart={() => {
             setPaused(false);
@@ -81,8 +76,7 @@ export function BouquetStudio({ initialId }: { initialId?: string }) {
               setPresetId(day.bouquetId);
               setOverrides({});
             }
-            const poemBody =
-              day.poemMode === "fixed" && day.poemId ? (getPoem(day.poemId)?.body ?? "") : "";
+            const poemBody = poemBodyFromSelection(day.selectedPoem);
             const text = buildDisplayText(poemBody, day.message);
             if (text) setMessage(text);
             setRun((value) => value + 1);

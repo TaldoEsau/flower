@@ -4,14 +4,11 @@ import { useMemo, useState } from "react";
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { GiftPlanner } from "@/components/GiftPlanner";
 import { MusicPlayer } from "@/components/MusicPlayer";
-import { rampPreviewColor } from "@/lib/bouquet/geometry";
 import { BOUQUET_PRESETS } from "@/lib/bouquet/presets";
 import {
   CATEGORY_LABELS,
   type BouquetCategory,
-  type BouquetOverrides,
   type BouquetPreset,
-  type Rgb,
 } from "@/lib/bouquet/types";
 import type { GiftDayDraft } from "@/lib/gifts/types";
 
@@ -38,26 +35,11 @@ const CATEGORIES: Array<BouquetCategory | "all"> = [
   "exotic",
 ];
 
-function rgbToHex(rgb: Rgb): string {
-  return `#${rgb.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
-}
-
-function hexToRgb(hex: string): Rgb | null {
-  const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!match) return null;
-  const value = match[1]!;
-  return [parseInt(value.slice(0, 2), 16), parseInt(value.slice(2, 4), 16), parseInt(value.slice(4, 6), 16)];
-}
-
 export function BouquetCustomizer({
   preset,
-  overrides,
-  speed,
   paused,
   message,
   onPreset,
-  onOverrides,
-  onSpeed,
   onTogglePause,
   onRestart,
   onMessage,
@@ -65,13 +47,9 @@ export function BouquetCustomizer({
   onGiftPreview,
 }: {
   preset: BouquetPreset;
-  overrides: BouquetOverrides;
-  speed: number;
   paused: boolean;
   message: string;
   onPreset: (id: string) => void;
-  onOverrides: (patch: BouquetOverrides) => void;
-  onSpeed: (speed: number) => void;
   onTogglePause: () => void;
   onRestart: () => void;
   onMessage: (text: string) => void;
@@ -79,10 +57,6 @@ export function BouquetCustomizer({
   onGiftPreview?: (day: GiftDayDraft) => void;
 }) {
   const [category, setCategory] = useState<BouquetCategory | "all">("all");
-  const dedication = overrides.dedication ?? preset.dedication;
-  const dedicationSub = overrides.dedicationSub ?? preset.dedicationSub;
-  const ribbon = overrides.ribbonColor ?? rampPreviewColor(preset.ribbon.ramp);
-  const wrapper = overrides.wrapperColor ?? rampPreviewColor(preset.wrapper.ramp);
 
   const filtered = useMemo(() => {
     if (category === "all") return BOUQUET_PRESETS;
@@ -174,76 +148,6 @@ export function BouquetCustomizer({
         </div>
 
         <MusicPlayer />
-
-        <div className={shell}>
-          <label className={labelClass} htmlFor="dedication">
-            Dedicatória
-          </label>
-          <input
-            id="dedication"
-            className={fieldClass}
-            value={dedication}
-            maxLength={28}
-            onChange={(event) => onOverrides({ dedication: event.target.value })}
-          />
-          <label className={`${labelClass} mt-3`} htmlFor="dedication-sub">
-            Subtítulo
-          </label>
-          <input
-            id="dedication-sub"
-            className={fieldClass}
-            value={dedicationSub}
-            maxLength={36}
-            onChange={(event) => onOverrides({ dedicationSub: event.target.value })}
-          />
-
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <div>
-              <label className={labelClass} htmlFor="ribbon">
-                Laço
-              </label>
-              <input
-                id="ribbon"
-                type="color"
-                value={rgbToHex(ribbon)}
-                onChange={(event) => {
-                  const next = hexToRgb(event.target.value);
-                  if (next) onOverrides({ ribbonColor: next });
-                }}
-                className="h-9 w-full cursor-pointer rounded-xl border-0 bg-transparent"
-              />
-            </div>
-            <div>
-              <label className={labelClass} htmlFor="wrapper">
-                Embrulho
-              </label>
-              <input
-                id="wrapper"
-                type="color"
-                value={rgbToHex(wrapper)}
-                onChange={(event) => {
-                  const next = hexToRgb(event.target.value);
-                  if (next) onOverrides({ wrapperColor: next });
-                }}
-                className="h-9 w-full cursor-pointer rounded-xl border-0 bg-transparent"
-              />
-            </div>
-          </div>
-
-          <label className={`${labelClass} mt-3`} htmlFor="speed">
-            Velocidade {speed.toFixed(1)}×
-          </label>
-          <input
-            id="speed"
-            type="range"
-            min={0.25}
-            max={2.5}
-            step={0.25}
-            value={speed}
-            onChange={(event) => onSpeed(Number(event.target.value))}
-            className="w-full accent-rose-400"
-          />
-        </div>
 
         <div className="inline-flex flex-wrap gap-1 rounded-full border border-transparent bg-background p-1 shadow-border">
           <button type="button" className={chip} onClick={onTogglePause} aria-pressed={paused}>
