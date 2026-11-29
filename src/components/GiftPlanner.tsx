@@ -18,7 +18,7 @@ type SavedSchedule = {
 
 const DRAFT_KEY = "gift-flor-schedule-draft-v2";
 /** Horário fixo do envio (cron diário). O usuário só escolhe o dia. */
-const DEFAULT_TIME = "22:14";
+const DEFAULT_TIME = "08:00";
 
 const shell =
   "rounded-2xl border border-transparent bg-background p-3 shadow-border [-webkit-tap-highlight-color:transparent]";
