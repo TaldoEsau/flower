@@ -27,10 +27,10 @@ function buildHtml(delivery: GiftDelivery, link: string): string {
   return `
   <div style="font-family:Georgia,serif;background:#0b0a10;color:#f6f1ea;padding:32px 20px;">
     <div style="max-width:480px;margin:0 auto;">
-      <p style="letter-spacing:0.12em;text-transform:uppercase;font-size:11px;color:#fb7185;margin:0 0 12px;">Gift Flor</p>
+      <p style="letter-spacing:0.12em;text-transform:uppercase;font-size:11px;color:#fb7185;margin:0 0 12px;">Gift</p>
       <h1 style="font-size:28px;font-weight:normal;margin:0 0 16px;color:#f6f1ea;">Há um presente esperando por você</h1>
       <p style="font-size:16px;line-height:1.5;color:#d4d0c8;margin:0 0 24px;">
-        Presente do dia ${when}. Toque no botão abaixo para ver o buquê.
+         Toque no botão abaixo para ver.
       </p>
       <p style="margin:0 0 28px;">
         <a href="${link}" style="display:inline-block;background:#fb7185;color:#18181b;text-decoration:none;padding:12px 20px;border-radius:999px;font-family:ui-monospace,monospace;font-size:13px;">
