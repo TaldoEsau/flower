@@ -38,8 +38,8 @@ export type GiftDelivery = {
   displayText: string;
   /** ISO quando o e-mail foi enviado com sucesso */
   sentAt?: string | null;
-  /** id retornado pelo Resend */
-  resendId?: string | null;
+  /** ID da mensagem retornado pelo provedor de e-mail */
+  emailMessageId?: string | null;
   /** último erro de envio, se houver */
   lastError?: string | null;
 };

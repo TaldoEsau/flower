@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { dispatchDueGiftEmails } from "@/lib/email/dispatch";
+import { isSesConfigured } from "@/lib/email/ses";
 import { giftTimezone, nowPartsInTimezone } from "@/lib/gifts/timezone";
 
 export const instant = false;
@@ -19,9 +20,9 @@ async function run(request: Request) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
 
-  if (!process.env.RESEND_API_KEY?.trim()) {
+  if (!isSesConfigured()) {
     return NextResponse.json(
-      { error: "RESEND_API_KEY não configurada." },
+      { error: "Credenciais do Amazon SES não configuradas." },
       { status: 503 },
     );
   }

@@ -1,11 +1,34 @@
-import { Resend } from "resend";
+import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
 import { formatDateLabel } from "@/lib/gifts/dates";
 import type { GiftDelivery } from "@/lib/gifts/types";
+
+type SesClientConfig = {
+  region: string;
+};
+
+let client: SESv2Client | undefined;
 
 function requireEnv(name: string): string {
   const value = process.env[name]?.trim();
   if (!value) throw new Error(`Variável ${name} não configurada.`);
   return value;
+}
+
+export function isSesConfigured(): boolean {
+  return [
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+    "SES_REGION",
+    "SES_FROM_EMAIL",
+  ].every((name) => Boolean(process.env[name]?.trim()));
+}
+
+function getSesClient(): SESv2Client {
+  if (!client) {
+    const config: SesClientConfig = { region: requireEnv("SES_REGION") };
+    client = new SESv2Client(config);
+  }
+  return client;
 }
 
 export function getAppBaseUrl(): string {
@@ -22,8 +45,7 @@ export function giftLink(token: string): string {
   return `${getAppBaseUrl()}/p/${token}`;
 }
 
-function buildHtml(delivery: GiftDelivery, link: string): string {
-  const when = formatDateLabel(delivery.date);
+function buildHtml(link: string): string {
   return `
   <div style="font-family:Georgia,serif;background:#0b0a10;color:#f6f1ea;padding:32px 20px;">
     <div style="max-width:480px;margin:0 auto;">
@@ -50,25 +72,46 @@ function buildText(delivery: GiftDelivery, link: string): string {
   return `Gift Flor\n\nHá um presente esperando por você (dia ${when}).\n\nAbrir: ${link}\n`;
 }
 
-export async function sendGiftEmail(delivery: GiftDelivery): Promise<{ id: string }> {
-  const apiKey = requireEnv("RESEND_API_KEY");
-  const from = process.env.RESEND_FROM?.trim() || "Gift Flor <onboarding@resend.dev>";
-  const resend = new Resend(apiKey);
-  const link = giftLink(delivery.token);
-
-  const { data, error } = await resend.emails.send({
-    from,
-    to: [delivery.email],
-    subject: "Seu presente Gift Flor chegou 💐",
-    html: buildHtml(delivery, link),
-    text: buildText(delivery, link),
-  }, {
-    idempotencyKey: `gift-flor/${delivery.token}`,
-  });
-
-  if (error || !data?.id) {
-    throw new Error(error?.message || "Resend não retornou id do e-mail.");
+export async function sendGiftEmail(
+  delivery: GiftDelivery,
+): Promise<{ messageId: string }> {
+  const from = requireEnv("SES_FROM_EMAIL");
+  const emailPattern = /^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/;
+  if (!emailPattern.test(from)) {
+    throw new Error("SES_FROM_EMAIL deve ser um endereço de e-mail verificado no SES.");
+  }
+  if (!emailPattern.test(delivery.email)) {
+    throw new Error("O endereço de destino do presente é inválido.");
   }
 
-  return { id: data.id };
+  const response = await getSesClient().send(
+    new SendEmailCommand({
+      FromEmailAddress: `Gift Flor <${from}>`,
+      Destination: { ToAddresses: [delivery.email] },
+      Content: {
+        Simple: {
+          Subject: {
+            Data: "Seu presente Gift Flor chegou",
+            Charset: "UTF-8",
+          },
+          Body: {
+            Text: {
+              Data: buildText(delivery, giftLink(delivery.token)),
+              Charset: "UTF-8",
+            },
+            Html: {
+              Data: buildHtml(giftLink(delivery.token)),
+              Charset: "UTF-8",
+            },
+          },
+        },
+      },
+    }),
+  );
+
+  if (!response.MessageId) {
+    throw new Error("O Amazon SES não retornou o ID da mensagem.");
+  }
+
+  return { messageId: response.MessageId };
 }

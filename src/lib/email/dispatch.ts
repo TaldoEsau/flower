@@ -1,10 +1,10 @@
-import { sendGiftEmail } from "@/lib/email/resend";
+import { sendGiftEmail } from "@/lib/email/ses";
 import { listDueDeliveries, markDeliveryError, markDeliverySent } from "@/lib/gifts/store";
 import type { GiftDelivery } from "@/lib/gifts/types";
 
 export type DispatchResult = {
   checked: number;
-  sent: Array<{ token: string; email: string; resendId: string }>;
+  sent: Array<{ token: string; email: string; messageId: string }>;
   failed: Array<{ token: string; email: string; error: string }>;
   skipped: number;
 };
@@ -26,15 +26,15 @@ export async function dispatchDueGiftEmails(
       continue;
     }
     try {
-      const { id } = await sendGiftEmail(delivery);
+      const { messageId } = await sendGiftEmail(delivery);
       await markDeliverySent(delivery.token, {
         sentAt: new Date().toISOString(),
-        resendId: id,
+        messageId,
       });
       result.sent.push({
         token: delivery.token,
         email: delivery.email,
-        resendId: id,
+        messageId,
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Falha ao enviar.";

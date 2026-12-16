@@ -32,7 +32,7 @@ function rowToDelivery(row: GiftDeliveryRow): GiftDelivery {
     musicUrl: secrets.musicUrl,
     displayText: secrets.displayText,
     sentAt: row.sent_at,
-    resendId: row.resend_id,
+    emailMessageId: row.resend_id,
     lastError: row.last_error,
   };
 }
@@ -58,7 +58,7 @@ function deliveryToRow(delivery: GiftDelivery, scheduleId: string): GiftDelivery
     sealed,
     iv,
     sent_at: delivery.sentAt ?? null,
-    resend_id: delivery.resendId ?? null,
+    resend_id: delivery.emailMessageId ?? null,
     last_error: delivery.lastError ?? null,
     created_at: new Date().toISOString(),
   };
@@ -71,7 +71,7 @@ export async function saveSchedule(schedule: GiftSchedule): Promise<GiftSchedule
       {
         ...delivery,
         sentAt: delivery.sentAt ?? null,
-        resendId: delivery.resendId ?? null,
+        emailMessageId: delivery.emailMessageId ?? null,
         lastError: delivery.lastError ?? null,
       },
       schedule.id,
@@ -88,7 +88,7 @@ export async function saveSchedule(schedule: GiftSchedule): Promise<GiftSchedule
     deliveries: schedule.deliveries.map((delivery) => ({
       ...delivery,
       sentAt: delivery.sentAt ?? null,
-      resendId: delivery.resendId ?? null,
+      emailMessageId: delivery.emailMessageId ?? null,
       lastError: delivery.lastError ?? null,
     })),
   };
@@ -131,14 +131,14 @@ export async function listDueDeliveries(): Promise<GiftDelivery[]> {
 
 export async function markDeliverySent(
   token: string,
-  patch: { sentAt: string; resendId: string },
+  patch: { sentAt: string; messageId: string },
 ): Promise<GiftDelivery | null> {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("gift_deliveries")
     .update({
       sent_at: patch.sentAt,
-      resend_id: patch.resendId,
+      resend_id: patch.messageId,
       last_error: null,
     })
     .eq("token", token)
